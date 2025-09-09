@@ -1,0 +1,218 @@
+// Account.java
+package mybankapp;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
+public abstract class Account {
+    protected String accountNo;
+    protected String holderName;
+    private double balance;   // encapsulated
+    protected LocalDate openedDate;
+    protected List<String> transactions = new ArrayList<>();
+
+   
+    public Account(String accountNo, String holderName, double balance) {
+        this.accountNo = accountNo;
+        this.holderName = holderName;
+        this.balance = balance;
+        this.openedDate = LocalDate.now();
+        transactions.add("Account opened with balance: " + balance);
+    }
+
+   
+    public double getBalance() {
+        return balance;
+    }
+    protected void setBalance(double balance) {
+        this.balance = balance;
+    }
+
+    public String getAccountNo() {
+        return accountNo;
+    }
+
+    public String getHolderName() {
+        return holderName;
+    }
+
+   
+    public void deposit(double amount) {
+        balance += amount;
+        transactions.add("Deposited: " + amount + ", Balance: " + balance);
+    }
+
+    // Abstract (Overridden in subclasses)
+    public abstract void withdraw(double amount);
+
+    // Method Overloading: transfer
+    public void transfer(Account toAcc, double amount) {
+        transfer(toAcc, amount, "No Remark");
+    }
+
+    public void transfer(Account toAcc, double amount, String remark) {
+        if (this.balance >= amount) {
+            this.balance -= amount;
+            toAcc.setBalance(toAcc.getBalance() + amount);
+            transactions.add("Transferred: " + amount + " to " + toAcc.accountNo + " [" + remark + "]");
+            toAcc.transactions.add("Received: " + amount + " from " + this.accountNo + " [" + remark + "]");
+        } else {
+            transactions.add("Transfer Failed! Insufficient balance.");
+        }
+    }
+
+  
+    public void transfer(Account toAcc, double amount, String remark, LocalDate scheduleDate) {
+        transactions.add("Scheduled Transfer: " + amount + " to " + toAcc.accountNo + " on " + scheduleDate + " [" + remark + "]");
+    }
+
+    public void miniStatement() {
+        System.out.println("---- Mini Statement for " + holderName + " ----");
+        for (String t : transactions) {
+            System.out.println(t);
+        }
+        System.out.println("Current Balance: " + balance);
+    }
+
+    public String summary() {
+        return accountNo + " | " + holderName + " | Balance: " + balance;
+    }
+}
+// SavingsAccount.java
+package mybankapp;
+
+public class SavingsAccount extends Account {
+    private double interestRate;
+    private double minBalance;
+    private boolean isSalaryAccount;  // extra variable
+
+    public SavingsAccount(String accountNo, String holderName, double balance, double interestRate, double minBalance, boolean isSalaryAccount) {
+        super(accountNo, holderName, balance);
+        this.interestRate = interestRate;
+        this.minBalance = minBalance;
+        this.isSalaryAccount = isSalaryAccount;
+    }
+
+    @Override
+    public void withdraw(double amount) {
+        if (getBalance() - amount >= minBalance) {
+            setBalance(getBalance() - amount);
+            transactions.add("Withdrawn: " + amount + ", Balance: " + getBalance());
+        } else {
+            transactions.add("Withdraw Failed! Minimum balance rule violated.");
+        }
+    }
+}
+// CurrentAccount.java
+package mybankapp;
+
+public class CurrentAccount extends Account {
+    private double overdraftLimit;
+    private double serviceCharge;
+    private String businessType;  // extra variable
+
+    public CurrentAccount(String accountNo, String holderName, double balance, double overdraftLimit, double serviceCharge, String businessType) {
+        super(accountNo, holderName, balance);
+        this.overdraftLimit = overdraftLimit;
+        this.serviceCharge = serviceCharge;
+        this.businessType = businessType;
+    }
+
+    @Override
+    public void withdraw(double amount) {
+        if (getBalance() + overdraftLimit >= amount) {
+            setBalance(getBalance() - amount);
+            transactions.add("Withdrawn: " + amount + ", Balance: " + getBalance());
+            if (getBalance() < 0) {
+                setBalance(getBalance() - serviceCharge);
+                transactions.add("Service Charge applied: " + serviceCharge + ", Balance: " + getBalance());
+            }
+        } else {
+            transactions.add("Withdraw Failed! Overdraft limit exceeded.");
+        }
+    }
+}
+
+// BankService.java
+package mybankapp;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class BankService {
+    private String bankName = "MyBank";   // variable
+    private String branchCode = "BR001";  // variable
+    private List<Account> accounts = new ArrayList<>();
+    private int totalAccounts = 0;
+
+    // Methods
+    public void addAccount(Account acc) {
+        accounts.add(acc);
+        totalAccounts++;
+    }
+
+    public Account findAccount(String accNo) {
+        for (Account acc : accounts) {
+            if (acc.getAccountNo().equals(accNo)) {
+                return acc;
+            }
+        }
+        return null;
+    }
+
+    public void listAccounts() {
+        System.out.println("---- Account List ----");
+        for (Account acc : accounts) {
+            System.out.println(acc.summary());
+        }
+    }
+
+    public void dailyReport() {
+        System.out.println("---- Daily Transaction Report ----");
+        for (Account acc : accounts) {
+            acc.miniStatement();
+            System.out.println();
+        }
+    }
+
+    public int getTotalAccounts() {
+        return totalAccounts;
+    }
+}
+// BankAppMain.java
+package mybankapp;
+
+import java.time.LocalDate;
+
+public class BankAppMain {
+    public static void main(String[] args) {
+        BankService bank = new BankService();
+
+        // Create accounts
+        SavingsAccount s1 = new SavingsAccount("S1001", "Alice", 5000, 4.5, 2000, true);
+        CurrentAccount c1 = new CurrentAccount("C2001", "Bob", 10000, 5000, 200, "Retail");
+
+        // Add accounts
+        bank.addAccount(s1);
+        bank.addAccount(c1);
+
+        // List all accounts
+        bank.listAccounts();
+
+        // Perform transactions
+        s1.deposit(2000);
+        s1.withdraw(1000);
+        c1.withdraw(12000);
+        s1.transfer(c1, 1500, "Rent Payment");
+        s1.transfer(c1, 500, "EMI Payment", LocalDate.now().plusDays(2)); // Overloaded with date
+
+        // Mini Statements
+        s1.miniStatement();
+        c1.miniStatement();
+
+        // Daily Report
+        bank.dailyReport();
+    }
+}
+
